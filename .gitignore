@@ -1,19 +1,27 @@
-
-# Environment variables and secrets
+# Environment files and secrets
 .env
 .env.*
 !.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
 
-# Python virtual environment
+# Python
 venv/
 .venv/
-
-# Python cache
 __pycache__/
-*.py[cod]
+*.pyc
 
-# IDE settings
+# Node
+node_modules/
+frontend/node_modules/
+frontend/dist/
+
+# Local database backups
+*.dump
+*.backup
+
+# IDE and system files
 .vscode/
-
-# Testing
-.pytest_cache/
+.idea/
+.DS_Store

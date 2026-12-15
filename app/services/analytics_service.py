@@ -211,3 +211,54 @@ def get_inventory_details(db: Session):
         "total_products": len(products),
         "products": products
     }
+
+
+def get_order_data_quality(db):
+    query = text("""
+        SELECT
+            o.order_id,
+            o.total_amount AS order_total,
+            COALESCE(
+                SUM(oi.quantity * oi.unit_price),
+                0
+            ) AS product_subtotal,
+            CASE
+                WHEN o.total_amount = COALESCE(
+                    SUM(oi.quantity * oi.unit_price), 0
+                )
+                THEN 'Matched'
+                ELSE 'Mismatch'
+            END AS data_quality_status
+        FROM orders o
+        LEFT JOIN order_items oi
+            ON o.order_id = oi.order_id
+        GROUP BY o.order_id, o.total_amount
+        ORDER BY o.order_id;
+    """)
+
+    result = db.execute(query)
+
+    return [dict(row) for row in result.mappings().all()]
+
+
+def get_order_data_quality_summary(db):
+    records = get_order_data_quality(db)
+
+    total_orders = len(records)
+
+    matched_orders = sum(
+        1 for row in records
+        if row["data_quality_status"] == "Matched"
+    )
+
+    mismatched_orders = sum(
+        1 for row in records
+        if row["data_quality_status"] == "Mismatch"
+    )
+
+    return {
+        "total_orders_checked": total_orders,
+        "matched_orders": matched_orders,
+        "mismatched_orders": mismatched_orders,
+        "records": records
+    }

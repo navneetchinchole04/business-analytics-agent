@@ -4,15 +4,21 @@ from fastapi import FastAPI, HTTPException
 from app.db.database import test_database_connection
 from sqlalchemy.orm import Session
 from fastapi import Depends
-
+from app.schemas.agent_schema import AgentQuestion
+from app.agents.analytics_agent import create_analytics_agent
 from app.db.database import get_db
+from app.schemas.agent_response import AgentResponse
+from fastapi.middleware.cors import CORSMiddleware
+
 from app.services.analytics_service import (
     get_business_kpis,
     get_customer_analytics,
     get_product_analytics,
     get_monthly_sales_analytics,
     get_inventory_analytics,
-    get_inventory_details
+    get_inventory_details,
+    get_order_data_quality,
+    get_order_data_quality_summary
 )
 
 app = FastAPI(
@@ -21,6 +27,14 @@ app = FastAPI(
     version="1.0.0"
 )
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173",
+    "http://127.0.0.1:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 @app.get("/")
 def home():
@@ -53,7 +67,7 @@ def database_health():
             status_code=500,
             detail="Database connection failed. Check server logs and configuration."
         )
-        
+
 # KPIs endpoint to retrieve business KPIs
 @app.get("/analytics/kpis")
 def business_kpis(db: Session = Depends(get_db)):
@@ -83,3 +97,24 @@ def inventory_analytics(db: Session = Depends(get_db)):
 @app.get("/analytics/inventory/details")
 def inventory_details(db: Session = Depends(get_db)):
     return get_inventory_details(db)
+
+#Agent endpoint to handle analytics questions and provide answers
+@app.post("/agent/ask", response_model=AgentResponse)
+def ask_analytics_question(
+    request: AgentQuestion,
+    db: Session = Depends(get_db)
+):
+    return create_analytics_agent(
+        db,
+        request.question
+    )
+
+#Data quality endpoint to retrieve order data quality metrics
+@app.get("/analytics/data-quality")
+def order_data_quality(db: Session = Depends(get_db)):
+    return get_order_data_quality(db)
+
+#Summary endpoint to retrieve order data quality summary
+@app.get("/analytics/data-quality/summary")
+def order_data_quality_summary(db: Session = Depends(get_db)):
+    return get_order_data_quality_summary(db)

@@ -11,3 +11,4 @@ langchain
 langgraph
 langchain-openai
 redis
+langchain-ollama
