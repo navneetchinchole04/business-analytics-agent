@@ -1,7 +1,9 @@
 
 import json
+import os
 
 from langchain_ollama import ChatOllama
+from langchain_openai import ChatOpenAI
 from sqlalchemy.orm import Session
 
 from app.services.analytics_service import (
@@ -15,81 +17,74 @@ from app.services.analytics_service import (
 )
 
 
-llm = ChatOllama(
-    model="phi4-mini",
-    temperature=0
-)
+if os.getenv("GROQ_API_KEY"):
+    llm = ChatOpenAI(
+        model="openai/gpt-oss-20b",
+        temperature=0,
+        api_key=os.getenv("GROQ_API_KEY"),
+        base_url="https://api.groq.com/openai/v1"
+    )
+    print("Using Groq Cloud LLM")
+
+else:
+    llm = ChatOllama(
+        model="phi4-mini",
+        temperature=0
+    )
+    print("Using local Ollama LLM")
 
 
 def classify_question_with_ai(question: str):
 
-    prompt = f"""
-You are an intent classifier for a business analytics system.
+    q = question.lower()
 
-Classify the user's question into exactly ONE category.
+    # Data quality
+    if any(word in q for word in [
+        "data quality", "mismatch", "mismatched",
+        "incorrect order", "order totals matching",
+        "product subtotal", "inconsistent records"
+    ]):
+        return "data_quality"
 
-Available categories:
-- customer
-- product
-- inventory
-- monthly_sales
-- business_kpis
-- data_quality
-- unknown
+    # Inventory
+    if any(word in q for word in [
+        "inventory", "stock", "restock", "restocking",
+        "out of stock", "running out", "replenish"
+    ]):
+        return "inventory"
 
-Examples:
+    # Customer analytics
+    if any(word in q for word in [
+        "customer", "customers", "buyer", "buyers",
+        "spending", "spent", "valuable buyers"
+    ]):
+        return "customer"
 
-Who are our most valuable buyers? -> customer
-Which customers spend the most? -> customer
+    # Product analytics
+    if any(word in q for word in [
+        "product", "products", "items", "best selling",
+        "top selling", "highest revenue product"
+    ]):
+        return "product"
 
-Which items are selling best? -> product
-Which items are generating the most money? -> product
-Which products make the highest revenue? -> product
-What are our best-performing products? -> product
+    # Monthly sales
+    if any(word in q for word in [
+        "monthly", "month", "sales trend",
+        "sales over time", "revenue trend"
+    ]):
+        return "monthly_sales"
 
-What items are running out? -> inventory
-Which products need restocking? -> inventory
+    # Overall business KPIs and summaries
+    if any(word in q for word in [
+        "revenue", "overall", "business summary",
+        "business performance", "business kpi",
+        "total orders", "average order value",
+        "how much money", "business health"
+    ]):
+        return "business_kpis"
 
-How are our sales changing over time? -> monthly_sales
-Show me our monthly sales trend. -> monthly_sales
+    return "unknown"
 
-How much money did our business make overall? -> business_kpis
-What is our total business revenue? -> business_kpis
-How many orders have we received? -> business_kpis
-
-Are there any incorrect order totals? -> data_quality
-Check for mismatched order records. -> data_quality
-Are our order and product totals matching? -> data_quality
-Show me data quality issues. -> data_quality
-
-User question:
-{question}
-
-Return ONLY the category name.
-Do not explain your answer.
-"""
-
-    try:
-        response = llm.invoke(prompt)
-        category = response.content.strip().lower()
-
-        allowed_categories = [
-            "customer",
-            "product",
-            "inventory",
-            "monthly_sales",
-            "business_kpis",
-            "data_quality",
-            "unknown"
-        ]
-
-        if category in allowed_categories:
-            return category
-
-        return "unknown"
-
-    except Exception:
-        return "unknown"
 
 
 
@@ -162,7 +157,7 @@ def generate_key_findings(result):
 
     if tool == "business_kpis_tool":
         findings.append(
-            f"Total business revenue: â‚¹{data['total_revenue']:,.2f}"
+            f"Total business revenue: ₹{data['total_revenue']:,.2f}"
         )
         findings.append(
             f"Total orders: {data['total_orders']}"
@@ -171,7 +166,7 @@ def generate_key_findings(result):
             f"Customers with orders: {data['customers_with_orders']}"
         )
         findings.append(
-            f"Average order value: â‚¹{data['average_order_value']:,.2f}"
+            f"Average order value: ₹{data['average_order_value']:,.2f}"
         )
 
     elif tool == "customer_analytics_tool":
@@ -187,13 +182,13 @@ def generate_key_findings(result):
                 f"Highest-spending customer: {top_customer['customer_name']}"
             )
             findings.append(
-                f"Total spending: â‚¹{top_customer['total_spending']:,.2f}"
+                f"Total spending: ₹{top_customer['total_spending']:,.2f}"
             )
             findings.append(
                 f"Orders placed: {top_customer['total_orders']}"
             )
             findings.append(
-                f"Average order value: â‚¹{top_customer['average_order_value']:,.2f}"
+                f"Average order value: ₹{top_customer['average_order_value']:,.2f}"
             )
 
     elif tool == "product_analytics_tool":
@@ -209,7 +204,7 @@ def generate_key_findings(result):
                 f"Highest-revenue product: {top_product['product_name']}"
             )
             findings.append(
-                f"Product revenue: â‚¹{top_product['total_revenue']:,.2f}"
+                f"Product revenue: ₹{top_product['total_revenue']:,.2f}"
             )
             findings.append(
                 f"Units sold: {top_product['total_units_sold']}"
@@ -261,7 +256,7 @@ def generate_key_findings(result):
         for month in monthly_sales:
             findings.append(
                 f"{month['month']}: "
-                f"â‚¹{month['total_revenue']:,.2f} revenue, "
+                f"₹{month['total_revenue']:,.2f} revenue, "
                 f"{month['total_orders']} orders"
             )
 
@@ -284,9 +279,9 @@ def generate_key_findings(result):
 
                 findings.append(
                     f"Order {record['order_id']}: "
-                    f"Order total â‚¹{record['order_total']:,.2f}, "
-                    f"product subtotal â‚¹{record['product_subtotal']:,.2f}, "
-                    f"difference â‚¹{difference:,.2f}"
+                    f"Order total ₹{record['order_total']:,.2f}, "
+                    f"product subtotal ₹{record['product_subtotal']:,.2f}, "
+                    f"difference ₹{difference:,.2f}"
                 )
 
     return findings
@@ -310,7 +305,7 @@ def assess_business_health(data):
     customers_with_orders = data.get("customers_with_orders", 0)
 
     assessment["observations"].append(
-        f"Total revenue: â‚¹{total_revenue:,.2f}"
+        f"Total revenue: ₹{total_revenue:,.2f}"
     )
 
     assessment["observations"].append(
@@ -667,24 +662,23 @@ def create_analytics_agent(db: Session, question: str):
     business_health = None
 
     if result["tool"] == "business_kpis_tool":
-      business_health = assess_business_health(result["data"])
-
+        business_health = assess_business_health(result["data"])
+    
+    
     if result["tool"] == "inventory_details_tool":
         recommendations = generate_inventory_recommendations(
             result["data"]
         )
 
     elif result["tool"] == "data_quality_tool":
-
         recommendations = generate_data_quality_recommendations(
             result["data"]
         )
 
     elif result["tool"] == "business_kpis_tool":
-
         recommendations = generate_kpi_recommendations(
             result["data"]
-       )
+        )
 
     else:
         recommendations = generate_recommendations(
@@ -697,6 +691,7 @@ def create_analytics_agent(db: Session, question: str):
             recommendations,
             findings
         )
+
 
 
     answer = generate_answer(result, findings)
