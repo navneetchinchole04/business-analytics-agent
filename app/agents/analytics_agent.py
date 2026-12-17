@@ -495,6 +495,27 @@ def generate_kpi_recommendations(data):
 
 
 
+def generate_monthly_sales_recommendations(data):
+
+    monthly_sales = data["monthly_sales"]
+
+    if not monthly_sales:
+        return [
+            "No monthly sales records are available for analysis."
+        ]
+
+    recommendations = [
+        "Compare revenue and order counts across the available months "
+        "to understand differences in business activity.",
+        "Collect data for consecutive months before drawing conclusions "
+        "about long-term sales trends.",
+        "Review individual orders to understand how order values "
+        "contribute to monthly revenue."
+    ]
+
+    return recommendations[:3]
+
+
 def generate_recommendations(question, findings, data):
 
     prompt = f"""
@@ -528,6 +549,16 @@ RULES:
 11. If no meaningful recommendation can be supported, return
     "No data-backed recommendation available."
 
+MONTHLY SALES ANALYSIS RULES:
+
+12. Check the number and continuity of available monthly records
+    before making statements about sales trends.
+13. When months are non-consecutive, do not describe differences
+    as a continuous increase, decrease, rise, or drop.
+14. Use neutral wording such as "revenue was higher in February
+    than May" and recommend comparing available months.
+15. Never predict future revenue using limited historical records.
+
 OUTPUT FORMAT:
 Return only a numbered list.
 Do not include an introduction or conclusion.
@@ -559,6 +590,7 @@ Do not include an introduction or conclusion.
             "Recommendations could not be generated. "
             "Please review the verified analytics findings."
         ]
+
 
 
 def check_recommendation_relevance(recommendation, findings):
@@ -697,6 +729,11 @@ def create_analytics_agent(db: Session, question: str):
         recommendations = generate_kpi_recommendations(
             result["data"]
         )
+        
+    elif result["tool"] == "monthly_sales_tool":
+       recommendations = generate_monthly_sales_recommendations(
+            result["data"]
+       )
 
     else:
         recommendations = generate_recommendations(
