@@ -87,7 +87,7 @@ function AIAssistant() {
               Business Analytics Agent
             </h3>
             <p className="text-xs text-green-600 mt-1">
-              Powered by FastAPI and Ollama
+              Powered by FastAPI and Groq
             </p>
           </div>
         </div>
