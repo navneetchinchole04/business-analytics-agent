@@ -92,6 +92,8 @@ def classify_question_with_ai(question: str):
 def get_analytics_data(db: Session, question: str):
 
     category = classify_question_with_ai(question)
+    print("QUESTION:", question)
+    print("CATEGORY:", category)
 
     if category == "customer":
         return {
@@ -105,27 +107,43 @@ def get_analytics_data(db: Session, question: str):
             "data": get_product_analytics(db)
         }
 
+    
     elif category == "inventory":
 
-        if any(word in question.lower() for word in [
+        q = question.lower()
+
+        inventory_detail_keywords = [
             "restock",
             "restocking",
             "low stock",
+            "low on stock",
             "out of stock",
-            "which products need",
+            "which products",
+            "which product",
             "running out",
             "need more stock",
-            "stock details"
-        ]):
+            "stock details",
+            "current stock",
+            "stock quantities",
+            "stock quantity",
+            "remaining units"
+        ]
+
+        if any(keyword in q for keyword in inventory_detail_keywords):
+            print("ROUTING TO: inventory_details_tool")
+
             return {
                 "tool": "inventory_details_tool",
                 "data": get_inventory_details(db)
             }
 
+        print("ROUTING TO: inventory_analytics_tool")
+
         return {
             "tool": "inventory_analytics_tool",
             "data": get_inventory_analytics(db)
         }
+
 
     elif category == "monthly_sales":
         return {
